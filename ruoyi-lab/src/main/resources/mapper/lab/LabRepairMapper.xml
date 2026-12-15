@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.lab.mapper.LabRepairMapper">
+
+    <resultMap type="com.ruoyi.lab.domain.LabRepair" id="LabRepairResult">
+        <id     property="repairId"     column="repair_id"     />
+        <result property="repairNo"     column="repair_no"     />
+        <result property="deviceId"     column="device_id"     />
+        <result property="deviceCode"   column="device_code"   />
+        <result property="deviceName"   column="device_name"   />
+        <result property="reporterId"   column="reporter_id"   />
+        <result property="reporterName" column="reporter_name" />
+        <result property="faultDesc"    column="fault_desc"    />
+        <result property="faultLevel"   column="fault_level"   />
+        <result property="status"       column="status"        />
+        <result property="assignee"     column="assignee"      />
+        <result property="assignTime"   column="assign_time"   />
+        <result property="repairResult" column="repair_result" />
+        <result property="finishTime"   column="finish_time"   />
+        <result property="acceptTime"   column="accept_time"   />
+        <result property="acceptRemark" column="accept_remark" />
+        <result property="remark"       column="remark"        />
+        <result property="createBy"     column="create_by"     />
+        <result property="createTime"   column="create_time"   />
+        <result property="updateBy"     column="update_by"     />
+        <result property="updateTime"   column="update_time"   />
+    </resultMap>
+
+    <sql id="selectLabRepairVo">
+        select r.repair_id, r.repair_no, r.device_id, d.device_code, d.device_name, r.reporter_id, r.reporter_name,
+               r.fault_desc, r.fault_level, r.status, r.assignee, r.assign_time, r.repair_result, r.finish_time,
+               r.accept_time, r.accept_remark, r.remark, r.create_by, r.create_time, r.update_by, r.update_time
+        from lab_repair r
+        left join lab_device d on r.device_id = d.device_id
+    </sql>
+
+    <select id="selectLabRepairById" parameterType="Long" resultMap="LabRepairResult">
+        <include refid="selectLabRepairVo"/>
+        where r.repair_id = #{repairId}
+    </select>
+
+    <select id="selectLabRepairList" parameterType="com.ruoyi.lab.domain.LabRepair" resultMap="LabRepairResult">
+        <include refid="selectLabRepairVo"/>
+        <where>
+            <if test="repairNo != null and repairNo != ''">
+                and r.repair_no like concat('%', #{repairNo}, '%')
+            </if>
+            <if test="deviceCode != null and deviceCode != ''">
+                and d.device_code like concat('%', #{deviceCode}, '%')
+            </if>
+            <if test="deviceName != null and deviceName != ''">
+                and d.device_name like concat('%', #{deviceName}, '%')
+            </if>
+            <if test="reporterId != null">
+                and r.reporter_id = #{reporterId}
+            </if>
+            <if test="reporterName != null and reporterName != ''">
+                and r.reporter_name like concat('%', #{reporterName}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                and r.status = #{status}
+            </if>
+            <if test="faultLevel != null and faultLevel != ''">
+                and r.fault_level = #{faultLevel}
+            </if>
+            <if test="assignee != null and assignee != ''">
+                and r.assignee = #{assignee}
+            </if>
+            <if test="params.beginTime != null and params.beginTime != ''">
+                and date_format(r.create_time, '%Y%m%d') &gt;= date_format(#{params.beginTime}, '%Y%m%d')
+            </if>
+            <if test="params.endTime != null and params.endTime != ''">
+                and date_format(r.create_time, '%Y%m%d') &lt;= date_format(#{params.endTime}, '%Y%m%d')
+            </if>
+        </where>
+        order by r.repair_id desc
+    </select>
+
+    <insert id="insertLabRepair" parameterType="com.ruoyi.lab.domain.LabRepair">
+        insert into lab_repair (
+            repair_no, device_id, reporter_id, reporter_name, fault_desc, fault_level, status,
+            remark, create_by, create_time
+        ) values (
+            #{repairNo}, #{deviceId}, #{reporterId}, #{reporterName}, #{faultDesc}, #{faultLevel}, #{status},
+            #{remark}, #{createBy}, sysdate()
+        )
+    </insert>
+
+    <update id="updateLabRepair" parameterType="com.ruoyi.lab.domain.LabRepair">
+        update lab_repair
+        <set>
+            <if test="deviceId != null">device_id = #{deviceId},</if>
+            <if test="reporterId != null">reporter_id = #{reporterId},</if>
+            <if test="reporterName != null">reporter_name = #{reporterName},</if>
+            <if test="faultDesc != null and faultDesc != ''">fault_desc = #{faultDesc},</if>
+            <if test="faultLevel != null and faultLevel != ''">fault_level = #{faultLevel},</if>
+            <if test="status != null and status != ''">status = #{status},</if>
+            <if test="assignee != null">assignee = #{assignee},</if>
+            <if test="assignTime != null">assign_time = #{assignTime},</if>
+            <if test="repairResult != null">repair_result = #{repairResult},</if>
+            <if test="finishTime != null">finish_time = #{finishTime},</if>
+            <if test="acceptTime != null">accept_time = #{acceptTime},</if>
+            <if test="acceptRemark != null">accept_remark = #{acceptRemark},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            update_time = sysdate()
+        </set>
+        where repair_id = #{repairId}
+    </update>
+
+    <delete id="deleteLabRepairById" parameterType="Long">
+        delete from lab_repair where repair_id = #{repairId}
+    </delete>
+
+    <delete id="deleteLabRepairByIds" parameterType="Long">
+        delete from lab_repair where repair_id in
+        <foreach item="repairId" collection="array" open="(" separator="," close=")">
+            #{repairId}
+        </foreach>
+    </delete>
+
+    <select id="selectRepairMonthStats" resultType="java.util.HashMap">
+        select date_format(create_time, '%Y-%m') as month, count(1) as total
+        from lab_repair
+        where create_time &gt;= date_sub(curdate(), interval 6 month)
+        group by date_format(create_time, '%Y-%m')
+        order by month
+    </select>
+
+</mapper>

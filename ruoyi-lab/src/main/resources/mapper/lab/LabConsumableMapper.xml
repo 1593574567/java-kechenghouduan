@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.lab.mapper.LabConsumableMapper">
+
+    <resultMap type="com.ruoyi.lab.domain.LabConsumable" id="LabConsumableResult">
+        <id     property="consumableId"   column="consumable_id"   />
+        <result property="consumableCode" column="consumable_code" />
+        <result property="consumableName" column="consumable_name" />
+        <result property="category"       column="category"        />
+        <result property="spec"           column="spec"            />
+        <result property="unit"           column="unit"            />
+        <result property="stock"          column="stock"           />
+        <result property="minStock"       column="min_stock"       />
+        <result property="location"       column="location"        />
+        <result property="remark"         column="remark"          />
+        <result property="createBy"       column="create_by"       />
+        <result property="createTime"     column="create_time"     />
+        <result property="updateBy"       column="update_by"       />
+        <result property="updateTime"     column="update_time"     />
+    </resultMap>
+
+    <sql id="selectLabConsumableVo">
+        select consumable_id, consumable_code, consumable_name, category, spec, unit, stock, min_stock,
+               location, remark, create_by, create_time, update_by, update_time
+        from lab_consumable
+    </sql>
+
+    <select id="selectLabConsumableById" parameterType="Long" resultMap="LabConsumableResult">
+        <include refid="selectLabConsumableVo"/>
+        where consumable_id = #{consumableId}
+    </select>
+
+    <select id="selectLabConsumableByCode" parameterType="String" resultMap="LabConsumableResult">
+        <include refid="selectLabConsumableVo"/>
+        where consumable_code = #{consumableCode}
+        limit 1
+    </select>
+
+    <select id="selectLabConsumableList" parameterType="com.ruoyi.lab.domain.LabConsumable" resultMap="LabConsumableResult">
+        <include refid="selectLabConsumableVo"/>
+        <where>
+            <if test="consumableCode != null and consumableCode != ''">
+                and consumable_code like concat('%', #{consumableCode}, '%')
+            </if>
+            <if test="consumableName != null and consumableName != ''">
+                and consumable_name like concat('%', #{consumableName}, '%')
+            </if>
+            <if test="category != null and category != ''">
+                and category like concat('%', #{category}, '%')
+            </if>
+            <if test="location != null and location != ''">
+                and location like concat('%', #{location}, '%')
+            </if>
+        </where>
+        order by consumable_id desc
+    </select>
+
+    <insert id="insertLabConsumable" parameterType="com.ruoyi.lab.domain.LabConsumable"
+            useGeneratedKeys="true" keyProperty="consumableId">
+        insert into lab_consumable (
+            consumable_code, consumable_name, category, spec, unit, stock, min_stock, location, remark,
+            create_by, create_time
+        ) values (
+            #{consumableCode}, #{consumableName}, #{category}, #{spec}, #{unit}, #{stock}, #{minStock}, #{location},
+            #{remark}, #{createBy}, sysdate()
+        )
+    </insert>
+
+    <update id="updateLabConsumable" parameterType="com.ruoyi.lab.domain.LabConsumable">
+        update lab_consumable
+        <set>
+            <if test="consumableCode != null and consumableCode != ''">consumable_code = #{consumableCode},</if>
+            <if test="consumableName != null and consumableName != ''">consumable_name = #{consumableName},</if>
+            <if test="category != null">category = #{category},</if>
+            <if test="spec != null">spec = #{spec},</if>
+            <if test="unit != null">unit = #{unit},</if>
+            <if test="minStock != null">min_stock = #{minStock},</if>
+            <if test="location != null">location = #{location},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            update_time = sysdate()
+        </set>
+        where consumable_id = #{consumableId}
+    </update>
+
+    <delete id="deleteLabConsumableById" parameterType="Long">
+        delete from lab_consumable where consumable_id = #{consumableId}
+    </delete>
+
+    <delete id="deleteLabConsumableByIds" parameterType="Long">
+        delete from lab_consumable where consumable_id in
+        <foreach item="consumableId" collection="array" open="(" separator="," close=")">
+            #{consumableId}
+        </foreach>
+    </delete>
+
+    <update id="increaseStock">
+        update lab_consumable
+        set stock = stock + #{quantity}, update_time = sysdate()
+        where consumable_id = #{consumableId}
+    </update>
+
+    <update id="decreaseStock">
+        update lab_consumable
+        set stock = stock - #{quantity}, update_time = sysdate()
+        where consumable_id = #{consumableId} and stock &gt;= #{quantity}
+    </update>
+
+</mapper>

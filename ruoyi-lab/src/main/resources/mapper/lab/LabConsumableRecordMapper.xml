@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.lab.mapper.LabConsumableRecordMapper">
+
+    <resultMap type="com.ruoyi.lab.domain.LabConsumableRecord" id="LabConsumableRecordResult">
+        <id     property="recordId"       column="record_id"       />
+        <result property="consumableId"   column="consumable_id"   />
+        <result property="consumableName" column="consumable_name" />
+        <result property="recordType"     column="record_type"     />
+        <result property="quantity"       column="quantity"        />
+        <result property="operatorName"   column="operator_name"   />
+        <result property="recordTime"     column="record_time"     />
+        <result property="remark"         column="remark"          />
+        <result property="createBy"       column="create_by"       />
+        <result property="createTime"     column="create_time"     />
+    </resultMap>
+
+    <select id="selectLabConsumableRecordList" parameterType="com.ruoyi.lab.domain.LabConsumableRecord" resultMap="LabConsumableRecordResult">
+        select r.record_id, r.consumable_id, c.consumable_name, r.record_type, r.quantity, r.operator_name,
+               r.record_time, r.remark, r.create_by, r.create_time
+        from lab_consumable_record r
+        left join lab_consumable c on r.consumable_id = c.consumable_id
+        <where>
+            <if test="consumableId != null">
+                and r.consumable_id = #{consumableId}
+            </if>
+            <if test="recordType != null and recordType != ''">
+                and r.record_type = #{recordType}
+            </if>
+        </where>
+        order by r.record_time desc, r.record_id desc
+    </select>
+
+    <insert id="insertLabConsumableRecord" parameterType="com.ruoyi.lab.domain.LabConsumableRecord">
+        insert into lab_consumable_record (
+            consumable_id, record_type, quantity, operator_name, record_time, remark, create_by, create_time
+        ) values (
+            #{consumableId}, #{recordType}, #{quantity}, #{operatorName}, #{recordTime}, #{remark},
+            #{createBy}, sysdate()
+        )
+    </insert>
+
+    <delete id="deleteLabConsumableRecordByConsumableId" parameterType="Long">
+        delete from lab_consumable_record where consumable_id = #{consumableId}
+    </delete>
+
+</mapper>

@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.lab.mapper.LabBorrowMapper">
+
+    <resultMap type="com.ruoyi.lab.domain.LabBorrow" id="LabBorrowResult">
+        <id     property="borrowId"      column="borrow_id"      />
+        <result property="applyNo"       column="apply_no"       />
+        <result property="deviceId"      column="device_id"      />
+        <result property="deviceCode"    column="device_code"    />
+        <result property="deviceName"    column="device_name"    />
+        <result property="applicantId"   column="applicant_id"   />
+        <result property="applicantName" column="applicant_name" />
+        <result property="borrowReason"  column="borrow_reason"  />
+        <result property="startTime"     column="start_time"     />
+        <result property="endTime"       column="end_time"       />
+        <result property="status"        column="status"         />
+        <result property="approveBy"     column="approve_by"     />
+        <result property="approveTime"   column="approve_time"   />
+        <result property="approveRemark" column="approve_remark" />
+        <result property="returnTime"    column="return_time"    />
+        <result property="remark"        column="remark"         />
+        <result property="createBy"      column="create_by"      />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateBy"      column="update_by"      />
+        <result property="updateTime"    column="update_time"    />
+    </resultMap>
+
+    <sql id="selectLabBorrowVo">
+        select b.borrow_id, b.apply_no, b.device_id, d.device_code, d.device_name, b.applicant_id, b.applicant_name,
+               b.borrow_reason, b.start_time, b.end_time, b.status, b.approve_by, b.approve_time, b.approve_remark,
+               b.return_time, b.remark, b.create_by, b.create_time, b.update_by, b.update_time
+        from lab_borrow b
+        left join lab_device d on b.device_id = d.device_id
+    </sql>
+
+    <select id="selectLabBorrowById" parameterType="Long" resultMap="LabBorrowResult">
+        <include refid="selectLabBorrowVo"/>
+        where b.borrow_id = #{borrowId}
+    </select>
+
+    <select id="selectLabBorrowList" parameterType="com.ruoyi.lab.domain.LabBorrow" resultMap="LabBorrowResult">
+        <include refid="selectLabBorrowVo"/>
+        <where>
+            <if test="applyNo != null and applyNo != ''">
+                and b.apply_no like concat('%', #{applyNo}, '%')
+            </if>
+            <if test="deviceCode != null and deviceCode != ''">
+                and d.device_code like concat('%', #{deviceCode}, '%')
+            </if>
+            <if test="deviceName != null and deviceName != ''">
+                and d.device_name like concat('%', #{deviceName}, '%')
+            </if>
+            <if test="applicantId != null">
+                and b.applicant_id = #{applicantId}
+            </if>
+            <if test="applicantName != null and applicantName != ''">
+                and b.applicant_name like concat('%', #{applicantName}, '%')
+            </if>
+            <if test="status != null and status != ''">
+                and b.status = #{status}
+            </if>
+            <if test="params.beginTime != null and params.beginTime != ''">
+                and date_format(b.create_time, '%Y%m%d') &gt;= date_format(#{params.beginTime}, '%Y%m%d')
+            </if>
+            <if test="params.endTime != null and params.endTime != ''">
+                and date_format(b.create_time, '%Y%m%d') &lt;= date_format(#{params.endTime}, '%Y%m%d')
+            </if>
+        </where>
+        order by b.borrow_id desc
+    </select>
+
+    <insert id="insertLabBorrow" parameterType="com.ruoyi.lab.domain.LabBorrow">
+        insert into lab_borrow (
+            apply_no, device_id, applicant_id, applicant_name, borrow_reason, start_time, end_time, status,
+            remark, create_by, create_time
+        ) values (
+            #{applyNo}, #{deviceId}, #{applicantId}, #{applicantName}, #{borrowReason}, #{startTime}, #{endTime},
+            #{status}, #{remark}, #{createBy}, sysdate()
+        )
+    </insert>
+
+    <update id="updateLabBorrow" parameterType="com.ruoyi.lab.domain.LabBorrow">
+        update lab_borrow
+        <set>
+            <if test="deviceId != null">device_id = #{deviceId},</if>
+            <if test="applicantId != null">applicant_id = #{applicantId},</if>
+            <if test="applicantName != null">applicant_name = #{applicantName},</if>
+            <if test="borrowReason != null and borrowReason != ''">borrow_reason = #{borrowReason},</if>
+            <if test="startTime != null">start_time = #{startTime},</if>
+            <if test="endTime != null">end_time = #{endTime},</if>
+            <if test="status != null and status != ''">status = #{status},</if>
+            <if test="approveBy != null">approve_by = #{approveBy},</if>
+            <if test="approveTime != null">approve_time = #{approveTime},</if>
+            <if test="approveRemark != null">approve_remark = #{approveRemark},</if>
+            <if test="returnTime != null">return_time = #{returnTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            update_time = sysdate()
+        </set>
+        where borrow_id = #{borrowId}
+    </update>
+
+    <delete id="deleteLabBorrowById" parameterType="Long">
+        delete from lab_borrow where borrow_id = #{borrowId}
+    </delete>
+
+    <delete id="deleteLabBorrowByIds" parameterType="Long">
+        delete from lab_borrow where borrow_id in
+        <foreach item="borrowId" collection="array" open="(" separator="," close=")">
+            #{borrowId}
+        </foreach>
+    </delete>
+
+    <select id="countActiveByDeviceId" parameterType="Long" resultType="int">
+        select count(1) from lab_borrow
+        where device_id = #{deviceId} and status in ('0', '1', '2')
+    </select>
+
+    <select id="selectBorrowMonthStats" resultType="java.util.HashMap">
+        select date_format(create_time, '%Y-%m') as month, count(1) as total
+        from lab_borrow
+        where create_time &gt;= date_sub(curdate(), interval 6 month)
+        group by date_format(create_time, '%Y-%m')
+        order by month
+    </select>
+
+</mapper>

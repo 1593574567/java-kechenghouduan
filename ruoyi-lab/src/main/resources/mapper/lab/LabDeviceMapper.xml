@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.lab.mapper.LabDeviceMapper">
+
+    <resultMap type="com.ruoyi.lab.domain.LabDevice" id="LabDeviceResult">
+        <id     property="deviceId"     column="device_id"     />
+        <result property="deviceCode"   column="device_code"   />
+        <result property="deviceName"   column="device_name"   />
+        <result property="deviceType"   column="device_type"   />
+        <result property="model"        column="model"         />
+        <result property="spec"         column="spec"          />
+        <result property="location"     column="location"      />
+        <result property="status"       column="status"        />
+        <result property="keeper"       column="keeper"        />
+        <result property="purchaseDate" column="purchase_date" />
+        <result property="remark"       column="remark"        />
+        <result property="createBy"     column="create_by"     />
+        <result property="createTime"   column="create_time"   />
+        <result property="updateBy"     column="update_by"     />
+        <result property="updateTime"   column="update_time"   />
+    </resultMap>
+
+    <sql id="selectLabDeviceVo">
+        select device_id, device_code, device_name, device_type, model, spec, location, status, keeper,
+               purchase_date, remark, create_by, create_time, update_by, update_time
+        from lab_device
+    </sql>
+
+    <select id="selectLabDeviceById" parameterType="Long" resultMap="LabDeviceResult">
+        <include refid="selectLabDeviceVo"/>
+        where device_id = #{deviceId}
+    </select>
+
+    <select id="selectLabDeviceByCode" parameterType="String" resultMap="LabDeviceResult">
+        <include refid="selectLabDeviceVo"/>
+        where device_code = #{deviceCode}
+        limit 1
+    </select>
+
+    <select id="selectLabDeviceList" parameterType="com.ruoyi.lab.domain.LabDevice" resultMap="LabDeviceResult">
+        <include refid="selectLabDeviceVo"/>
+        <where>
+            <if test="deviceCode != null and deviceCode != ''">
+                and device_code like concat('%', #{deviceCode}, '%')
+            </if>
+            <if test="deviceName != null and deviceName != ''">
+                and device_name like concat('%', #{deviceName}, '%')
+            </if>
+            <if test="deviceType != null and deviceType != ''">
+                and device_type = #{deviceType}
+            </if>
+            <if test="status != null and status != ''">
+                and status = #{status}
+            </if>
+            <if test="location != null and location != ''">
+                and location like concat('%', #{location}, '%')
+            </if>
+            <if test="keeper != null and keeper != ''">
+                and keeper like concat('%', #{keeper}, '%')
+            </if>
+        </where>
+        order by device_id desc
+    </select>
+
+    <insert id="insertLabDevice" parameterType="com.ruoyi.lab.domain.LabDevice">
+        insert into lab_device (
+            device_code, device_name, device_type, model, spec, location, status, keeper, purchase_date,
+            remark, create_by, create_time
+        ) values (
+            #{deviceCode}, #{deviceName}, #{deviceType}, #{model}, #{spec}, #{location}, #{status}, #{keeper},
+            #{purchaseDate}, #{remark}, #{createBy}, sysdate()
+        )
+    </insert>
+
+    <update id="updateLabDevice" parameterType="com.ruoyi.lab.domain.LabDevice">
+        update lab_device
+        <set>
+            <if test="deviceCode != null and deviceCode != ''">device_code = #{deviceCode},</if>
+            <if test="deviceName != null and deviceName != ''">device_name = #{deviceName},</if>
+            <if test="deviceType != null">device_type = #{deviceType},</if>
+            <if test="model != null">model = #{model},</if>
+            <if test="spec != null">spec = #{spec},</if>
+            <if test="location != null">location = #{location},</if>
+            <if test="status != null and status != ''">status = #{status},</if>
+            <if test="keeper != null">keeper = #{keeper},</if>
+            <if test="purchaseDate != null">purchase_date = #{purchaseDate},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            update_time = sysdate()
+        </set>
+        where device_id = #{deviceId}
+    </update>
+
+    <delete id="deleteLabDeviceById" parameterType="Long">
+        delete from lab_device where device_id = #{deviceId}
+    </delete>
+
+    <delete id="deleteLabDeviceByIds" parameterType="Long">
+        delete from lab_device where device_id in
+        <foreach item="deviceId" collection="array" open="(" separator="," close=")">
+            #{deviceId}
+        </foreach>
+    </delete>
+
+    <update id="updateLabDeviceStatus">
+        update lab_device
+        set status = #{status}, update_time = sysdate()
+        where device_id = #{deviceId}
+    </update>
+
+</mapper>
