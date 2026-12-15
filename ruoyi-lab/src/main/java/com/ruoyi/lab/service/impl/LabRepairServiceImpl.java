@@ -70,6 +70,18 @@ public class LabRepairServiceImpl implements ILabRepairService
         {
             throw new ServiceException("只有库存中的设备可以报修");
         }
+        // 同一设备同一时间只允许存在一条进行中的维修工单（与知识库中的报修制度保持一致）
+        LabRepair activeQuery = new LabRepair();
+        activeQuery.setDeviceId(repair.getDeviceId());
+        List<LabRepair> existingRepairs = labRepairMapper.selectLabRepairList(activeQuery);
+        for (LabRepair existingRepair : existingRepairs)
+        {
+            if ("0".equals(existingRepair.getStatus()) || "1".equals(existingRepair.getStatus())
+                    || "2".equals(existingRepair.getStatus()))
+            {
+                throw new ServiceException("该设备已有进行中的维修工单，请勿重复报修");
+            }
+        }
         if (StringUtils.isBlank(repair.getFaultLevel()))
         {
             repair.setFaultLevel("1");

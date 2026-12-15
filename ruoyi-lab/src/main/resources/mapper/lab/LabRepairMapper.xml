@@ -44,6 +44,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="selectLabRepairList" parameterType="com.ruoyi.lab.domain.LabRepair" resultMap="LabRepairResult">
         <include refid="selectLabRepairVo"/>
         <where>
+            <if test="deviceId != null">
+                and r.device_id = #{deviceId}
+            </if>
             <if test="repairNo != null and repairNo != ''">
                 and r.repair_no like concat('%', #{repairNo}, '%')
             </if>

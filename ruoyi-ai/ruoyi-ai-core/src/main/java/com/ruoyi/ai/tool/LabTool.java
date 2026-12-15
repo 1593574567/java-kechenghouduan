@@ -103,10 +103,11 @@ public class LabTool
                 StringUtils.defaultString(r.getReporterName(), "未知"));
     }
 
-    @Tool("为指定设备创建一条维修工单（报修）。用户明确要求报修、创建维修单且提供了设备编号和故障现象时使用。创建后工单状态为待派单，需要实验室管理员派单。")
+    @Tool("为指定设备创建一条维修工单（报修）。用户明确要求报修、创建维修单且提供了设备编号和故障现象时使用。创建后工单状态为待派单，需要实验室管理员派单。故障等级按故障初判 SOP 传入。")
     public String createRepairOrder(@P("设备编号，例如 DEV-007") String deviceCode,
                                     @P("报修人姓名，例如 学生张三") String reporterName,
-                                    @P("故障现象描述") String faultDesc)
+                                    @P("故障现象描述") String faultDesc,
+                                    @P("故障等级：1一般，2严重，3紧急；根据故障初判 SOP 判断，无法判断时填1") String faultLevel)
     {
         if (StringUtils.isBlank(deviceCode) || StringUtils.isBlank(faultDesc))
         {
@@ -123,7 +124,7 @@ public class LabTool
         repair.setDeviceId(device.getDeviceId());
         repair.setReporterName(StringUtils.isBlank(reporterName) ? "AI助手代办" : reporterName.trim());
         repair.setFaultDesc(faultDesc.trim());
-        repair.setFaultLevel("1");
+        repair.setFaultLevel(StringUtils.isBlank(faultLevel) ? "1" : faultLevel.trim());
         repair.setCreateBy("AI助手");
         try
         {

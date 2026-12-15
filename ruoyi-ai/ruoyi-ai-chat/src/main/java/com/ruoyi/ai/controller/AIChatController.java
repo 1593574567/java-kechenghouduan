@@ -16,6 +16,7 @@ import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.framework.config.ServerConfig;
 import org.springframework.http.MediaType;
+import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import reactor.core.publisher.Flux;
@@ -84,8 +85,13 @@ public class AIChatController extends ChatController {
             // 会话与业务对象绑定，保证不同设备/工单的对话彼此隔离
             chatSessionBizService.bindSession(chatReq.getSessionId(), chatReq.getClientId(),
                     aiAgent.getId(), bizType, bizId, chatReq.getBizLabel());
-            // 把当前业务对象注入 system prompt，让模型感知正在处理的对象
-            appendBizContext(aiAgent, chatReq, bizTypeName);
+            // aiAgent 来自 @Cacheable 缓存，绝不能直接修改其中的 systemMessage，
+            // 否则会把上一个设备/工单的上下文污染给后续所有会话。
+            // 这里复制一份智能体，只给本次请求的副本追加业务上下文。
+            AIAgent requestAgent = new AIAgent();
+            BeanUtils.copyProperties(aiAgent, requestAgent);
+            appendBizContext(requestAgent, chatReq, bizTypeName);
+            aiAgent = requestAgent;
         }
         AgentType agentType = this.getAgentType(aiAgent);
         if (agentType == AgentType.simple) {
