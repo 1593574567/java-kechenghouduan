@@ -257,7 +257,7 @@ ai:
     read-timeout: 300000
     server-url: http://127.0.0.1:38143/process
   tavily-web-search:
-    enabled: true
+    enabled: false
     # put your search apikey here
     api-key: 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
     timeout: 30s

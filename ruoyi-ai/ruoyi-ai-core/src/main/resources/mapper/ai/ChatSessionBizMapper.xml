@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.ai.mapper.ChatSessionBizMapper">
+
+    <resultMap type="com.ruoyi.ai.domain.ChatSessionBiz" id="ChatSessionBizResult">
+        <id     property="sessionId"  column="session_id"  />
+        <result property="clientId"   column="client_id"   />
+        <result property="agentId"    column="agent_id"    />
+        <result property="bizType"    column="biz_type"    />
+        <result property="bizId"      column="biz_id"      />
+        <result property="bizLabel"   column="biz_label"   />
+        <result property="createTime" column="create_time" />
+        <result property="updateTime" column="update_time" />
+    </resultMap>
+
+    <select id="selectBySessionId" parameterType="String" resultMap="ChatSessionBizResult">
+        select session_id, client_id, agent_id, biz_type, biz_id, biz_label, create_time, update_time
+        from ai_chat_session_biz
+        where session_id = #{sessionId}
+    </select>
+
+    <insert id="insertChatSessionBiz" parameterType="com.ruoyi.ai.domain.ChatSessionBiz">
+        insert into ai_chat_session_biz (
+            session_id, client_id, agent_id, biz_type, biz_id, biz_label, create_time, update_time
+        ) values (
+            #{sessionId}, #{clientId}, #{agentId}, #{bizType}, #{bizId}, #{bizLabel}, sysdate(), sysdate()
+        )
+    </insert>
+
+    <update id="updateChatSessionBiz" parameterType="com.ruoyi.ai.domain.ChatSessionBiz">
+        update ai_chat_session_biz
+        set biz_label = #{bizLabel}, update_time = sysdate()
+        where session_id = #{sessionId}
+    </update>
+
+    <delete id="deleteBySessionId" parameterType="String">
+        delete from ai_chat_session_biz where session_id = #{sessionId}
+    </delete>
+
+    <select id="selectBizSessionList" resultType="java.util.Map">
+        SELECT b.session_id AS sessionId,
+               (SELECT m.content
+                FROM chat_message m
+                WHERE m.session_id = b.session_id
+                  AND m.role = 'user'
+                ORDER BY m.create_time ASC, m.id ASC
+                LIMIT 1) AS title
+        FROM ai_chat_session_biz b
+        WHERE b.client_id = #{clientId}
+          AND b.agent_id = #{agentId}
+          AND b.biz_type = #{bizType}
+          AND b.biz_id = #{bizId}
+          AND EXISTS (SELECT 1 FROM chat_message c WHERE c.session_id = b.session_id)
+        ORDER BY (SELECT MAX(c2.create_time) FROM chat_message c2 WHERE c2.session_id = b.session_id) DESC
+        <if test="limit != null">
+            LIMIT #{limit}
+        </if>
+    </select>
+
+</mapper>

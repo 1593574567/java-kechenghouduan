@@ -1,6 +1,8 @@
 package com.ruoyi.ai.tool;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 import dev.langchain4j.agent.tool.P;
@@ -40,7 +42,7 @@ public class LabTool
             return "请提供设备编号，例如 DEV-001";
         }
         ILabDeviceService deviceService = SpringUtils.getBean(ILabDeviceService.class);
-        LabDevice device = deviceService.selectLabDeviceByCode(deviceCode.trim());
+        LabDevice device = deviceService.selectLabDeviceByCode(normalizeCode(deviceCode));
         if (device == null)
         {
             return "未找到设备：" + deviceCode;
@@ -85,7 +87,7 @@ public class LabTool
         }
         ILabRepairService repairService = SpringUtils.getBean(ILabRepairService.class);
         LabRepair query = new LabRepair();
-        query.setRepairNo(repairNo.trim());
+        query.setRepairNo(normalizeCode(repairNo));
         List<LabRepair> list = repairService.selectLabRepairList(query);
         if (list.isEmpty())
         {
@@ -112,7 +114,7 @@ public class LabTool
         }
         ILabDeviceService deviceService = SpringUtils.getBean(ILabDeviceService.class);
         ILabRepairService repairService = SpringUtils.getBean(ILabRepairService.class);
-        LabDevice device = deviceService.selectLabDeviceByCode(deviceCode.trim());
+        LabDevice device = deviceService.selectLabDeviceByCode(normalizeCode(deviceCode));
         if (device == null)
         {
             return "创建设备报修失败：未找到设备 " + deviceCode;
@@ -181,6 +183,101 @@ public class LabTool
                         borrowStatusText(b.getStatus()),
                         StringUtils.defaultString(b.getBorrowReason(), "")))
                 .collect(Collectors.joining("\n"));
+    }
+
+    @Tool("根据借用申请单号查询借用申请详情。用户询问某个借用申请当前状态、借用人、设备、借用时间或审批意见时使用。")
+    public String queryBorrowOrder(@P("借用申请单号，例如 BR202612010002") String applyNo)
+    {
+        if (StringUtils.isBlank(applyNo))
+        {
+            return "请提供借用申请单号";
+        }
+        ILabBorrowService borrowService = SpringUtils.getBean(ILabBorrowService.class);
+        LabBorrow query = new LabBorrow();
+        String normalizedApplyNo = normalizeCode(applyNo);
+        query.setApplyNo(normalizedApplyNo);
+        List<LabBorrow> list = borrowService.selectLabBorrowList(query);
+        LabBorrow borrow = null;
+        for (LabBorrow item : list)
+        {
+            if (normalizedApplyNo.equals(item.getApplyNo()))
+            {
+                borrow = item;
+                break;
+            }
+        }
+        if (borrow == null)
+        {
+            return "未找到借用申请：" + applyNo;
+        }
+        return String.format("申请单号：%s；设备：%s %s；申请人：%s；状态：%s；用途：%s；预计借出：%s；预计归还：%s；审批人：%s；审批意见：%s；实际归还：%s",
+                borrow.getApplyNo(), borrow.getDeviceCode(), borrow.getDeviceName(),
+                StringUtils.defaultString(borrow.getApplicantName(), "未知"),
+                borrowStatusText(borrow.getStatus()),
+                StringUtils.defaultString(borrow.getBorrowReason(), ""),
+                formatDate(borrow.getStartTime()), formatDate(borrow.getEndTime()),
+                StringUtils.defaultString(borrow.getApproveBy(), "未审批"),
+                StringUtils.defaultString(borrow.getApproveRemark(), "无"),
+                formatDate(borrow.getReturnTime()));
+    }
+
+    @Tool("根据耗材编号查询耗材当前库存、最低库存预警值、单位和存放位置。用户询问某个耗材库存是否充足、是否需要补货时使用。")
+    public String queryConsumable(@P("耗材编号，例如 CON-002") String consumableCode)
+    {
+        if (StringUtils.isBlank(consumableCode))
+        {
+            return "请提供耗材编号，例如 CON-002";
+        }
+        ILabConsumableService consumableService = SpringUtils.getBean(ILabConsumableService.class);
+        LabConsumable consumable = consumableService.selectLabConsumableByCode(normalizeCode(consumableCode));
+        if (consumable == null)
+        {
+            return "未找到耗材：" + consumableCode;
+        }
+        String warning = "";
+        if (consumable.getStock() != null && consumable.getMinStock() != null
+                && consumable.getStock() <= consumable.getMinStock())
+        {
+            warning = "（库存已低于或等于预警值，需要补货）";
+        }
+        return String.format("耗材编号：%s；名称：%s；当前库存：%d %s%s；最低库存预警值：%d；存放位置：%s",
+                consumable.getConsumableCode(), consumable.getConsumableName(),
+                consumable.getStock() == null ? 0 : consumable.getStock(),
+                StringUtils.defaultString(consumable.getUnit(), ""), warning,
+                consumable.getMinStock() == null ? 0 : consumable.getMinStock(),
+                StringUtils.defaultString(consumable.getLocation(), "未登记"));
+    }
+
+    /**
+     * 模型可能把“DEV-001（数字示波器）”或“RP...，设备 DEV-007 ...”整段作为参数传入，
+     * 这里只取第一个分隔符之前的编号部分，提高工具调用的容错性。
+     */
+    private String normalizeCode(String value)
+    {
+        if (StringUtils.isBlank(value))
+        {
+            return "";
+        }
+        String text = value.trim();
+        int cut = text.length();
+        for (String separator : new String[]{"（", "(", "，", ",", " ", "\t", "\n", "\r"})
+        {
+            int index = text.indexOf(separator);
+            if (index > 0 && index < cut)
+            {
+                cut = index;
+            }
+        }
+        return text.substring(0, cut).trim();
+    }
+
+    private String formatDate(Date date)
+    {
+        if (date == null)
+        {
+            return "未设置";
+        }
+        return new SimpleDateFormat("yyyy-MM-dd HH:mm").format(date);
     }
 
     private String deviceStatusText(String status)

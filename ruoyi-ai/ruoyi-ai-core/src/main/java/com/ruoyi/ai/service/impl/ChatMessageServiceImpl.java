@@ -1,6 +1,7 @@
 package com.ruoyi.ai.service.impl;
 
 import com.ruoyi.ai.domain.ChatMessage;
+import com.ruoyi.ai.mapper.ChatSessionBizMapper;
 import com.ruoyi.ai.mapper.ChatMessageMapper;
 import com.ruoyi.ai.service.IChatMessageService;
 import com.ruoyi.common.utils.DateUtils;
@@ -20,6 +21,9 @@ import java.util.Map;
 public class ChatMessageServiceImpl implements IChatMessageService {
     @Autowired
     private ChatMessageMapper chatMessageMapper;
+
+    @Autowired
+    private ChatSessionBizMapper chatSessionBizMapper;
 
     /**
      * 查询聊天信息
@@ -106,6 +110,7 @@ public class ChatMessageServiceImpl implements IChatMessageService {
 
     @Override
     public int deleteBySessionId(String sessionId) {
+        chatSessionBizMapper.deleteBySessionId(sessionId);
         return chatMessageMapper.deleteBySessionId(sessionId);
     }
 }
