@@ -9,6 +9,8 @@ import com.ruoyi.ai.domain.*;
 import com.ruoyi.ai.service.IAgentMcpService;
 import com.ruoyi.ai.service.LangChain4jService;
 import com.ruoyi.ai.util.SimplePythonFuncParser;
+import com.ruoyi.common.constant.Constants;
+import com.ruoyi.common.core.domain.model.LoginUser;
 import com.ruoyi.common.exception.ServiceException;
 import com.ruoyi.common.utils.DictUtils;
 import com.ruoyi.common.utils.spring.SpringUtils;
@@ -26,6 +28,8 @@ import dev.langchain4j.skills.DefaultSkill;
 import dev.langchain4j.skills.Skill;
 import dev.langchain4j.skills.Skills;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -39,9 +43,29 @@ public class JToolProvider implements ToolProvider {
 
     private final boolean enableFlowTool;
 
+    /** 发起本次 AI 请求的登录用户；工具线程通过它恢复安全上下文并做权限过滤。 */
+    private final LoginUser loginUser;
+
     public JToolProvider(AIAgent aiAgent, boolean enableFlowTool) {
+        this(aiAgent, enableFlowTool, resolveLoginUser());
+    }
+
+    public JToolProvider(AIAgent aiAgent, boolean enableFlowTool, LoginUser loginUser) {
         this.aiAgent = aiAgent;
         this.enableFlowTool = enableFlowTool;
+        this.loginUser = loginUser;
+    }
+
+    private static LoginUser resolveLoginUser() {
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication != null && authentication.getPrincipal() instanceof LoginUser) {
+                return (LoginUser) authentication.getPrincipal();
+            }
+        } catch (Exception ignored) {
+            // AI 也可能在非 Web 线程中构建（如定时任务/内部调用），此时没有登录用户。
+        }
+        return null;
     }
 
     @Override
@@ -52,6 +76,7 @@ public class JToolProvider implements ToolProvider {
         List<AgentSkill> agentSkills = aiAgent.getAgentSkills();
         List<AgentMcpTool> agentMcpTools = aiAgent.getAgentMcpTools();
         Map<ToolSpecification, ToolExecutor> toolsProvider = new LinkedHashMap<>();
+        Map<String, String> toolPermissions = new LinkedHashMap<>();
         String sandboxDict = DictUtils.getDictValue("ai_tool_type", "sandbox");
         String builtinDict = DictUtils.getDictValue("ai_tool_type", "builtin");
         for (AgentTool tool : agentTools) {
@@ -101,8 +126,16 @@ public class JToolProvider implements ToolProvider {
                     obj = aClass.getDeclaredConstructor().newInstance();
                     for (Method method : aClass.getDeclaredMethods()) {
                         if (method.isAnnotationPresent(Tool.class)) {
+                            ToolPermission permission = method.getAnnotation(ToolPermission.class);
+                            if (permission != null && !hasPermission(permission.value())) {
+                                log.debug("当前登录用户 {} 无权限 {}，跳过工具 {}", currentUsername(), permission.value(), method.getName());
+                                continue;
+                            }
                             DefaultToolExecutor defaultToolExecutor = new DefaultToolExecutor(obj, method);
                             ToolSpecification toolSpecification = ToolSpecifications.toolSpecificationFrom(method);
+                            if (permission != null) {
+                                toolPermissions.put(toolSpecification.name(), permission.value());
+                            }
                             toolsProvider.put(toolSpecification, defaultToolExecutor);
                         }
                     }
@@ -185,7 +218,29 @@ public class JToolProvider implements ToolProvider {
                 }
             }
         }
+        // 所有工具最终统一包一层：在工具执行线程恢复登录用户的安全上下文，并在执行前再做一次权限校验。
+        if (loginUser != null) {
+            Map<ToolSpecification, ToolExecutor> wrapped = new LinkedHashMap<>();
+            for (Map.Entry<ToolSpecification, ToolExecutor> entry : toolsProvider.entrySet()) {
+                String permission = toolPermissions.get(entry.getKey().name());
+                wrapped.put(entry.getKey(),
+                        new SecurityContextToolExecutor(entry.getValue(), loginUser, permission));
+            }
+            toolsProvider = wrapped;
+        }
         return new ToolProviderResult(toolsProvider);
+    }
+
+    private boolean hasPermission(String permission) {
+        if (loginUser == null || loginUser.getPermissions() == null) {
+            return false;
+        }
+        return loginUser.getPermissions().contains(Constants.ALL_PERMISSION)
+                || loginUser.getPermissions().contains(permission);
+    }
+
+    private String currentUsername() {
+        return loginUser == null ? "anonymous" : loginUser.getUsername();
     }
 
     public AIAgent getAiAgent() {
