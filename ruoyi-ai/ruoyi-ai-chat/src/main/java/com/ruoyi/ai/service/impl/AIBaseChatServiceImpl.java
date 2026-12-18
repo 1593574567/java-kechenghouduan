@@ -14,6 +14,7 @@ import com.ruoyi.ai.service.*;
 import com.ruoyi.ai.tool.JToolProvider;
 import com.ruoyi.ai.util.Constants;
 import com.ruoyi.common.exception.ServiceException;
+import com.ruoyi.common.core.domain.model.LoginUser;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.common.utils.uuid.IdUtils;
 import com.ruoyi.system.service.ISysConfigService;
@@ -297,6 +298,11 @@ public abstract class AIBaseChatServiceImpl implements IAIChatService {
 
     protected AIAssistant buildAIAssistant(AIAgent currentAgent, String sessionId, boolean enableFlowTool,
             boolean shareSessionMemory, boolean userEnableWebSearch) {
+        return buildAIAssistant(currentAgent, sessionId, enableFlowTool, shareSessionMemory, userEnableWebSearch, null);
+    }
+
+    protected AIAssistant buildAIAssistant(AIAgent currentAgent, String sessionId, boolean enableFlowTool,
+            boolean shareSessionMemory, boolean userEnableWebSearch, LoginUser loginUser) {
         Long modelId = currentAgent.getModelId();
         Model model = modelService.selectModelById(modelId);
         StreamingChatModel llm = modelBuilder.getStreamingLLM(model);
@@ -359,7 +365,8 @@ public abstract class AIBaseChatServiceImpl implements IAIChatService {
                         // 记忆轮次需要x2
                         .maxMessages(currentAgent.getMemoryCount() * 2)
                         .build())
-                .toolProvider(new JToolProvider(currentAgent, enableFlowTool))
+                .toolProvider(loginUser != null ? new JToolProvider(currentAgent, enableFlowTool, loginUser)
+                        : new JToolProvider(currentAgent, enableFlowTool))
                 .maxToolCallingRoundTrips(aiConfig.getAgent().getMaxSequentialToolsInvocations())
                 .build();
     }

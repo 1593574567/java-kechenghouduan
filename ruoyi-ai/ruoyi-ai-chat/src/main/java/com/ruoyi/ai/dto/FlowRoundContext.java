@@ -4,6 +4,7 @@ package com.ruoyi.ai.dto;
 import com.ruoyi.ai.domain.AIAgent;
 import com.ruoyi.ai.domain.Attachment;
 import com.ruoyi.ai.service.AIAssistant;
+import com.ruoyi.common.core.domain.model.LoginUser;
 import lombok.Data;
 import reactor.core.publisher.FluxSink;
 
@@ -30,4 +31,6 @@ public class FlowRoundContext {
     //追踪ID，用于串联同一请求的所有消息
     private String traceId;
     private boolean webSearch;
+    // 本次流程请求的登录用户，供异步子智能体构建工具提供者时恢复权限上下文
+    private LoginUser loginUser;
 }

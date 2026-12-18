@@ -21,6 +21,7 @@ import com.ruoyi.ai.service.*;
 import com.ruoyi.ai.util.Base64DataUriUtil;
 import com.ruoyi.ai.util.Constants;
 import com.ruoyi.common.exception.ServiceException;
+import com.ruoyi.common.core.domain.model.LoginUser;
 import com.ruoyi.common.utils.StringUtils;
 import com.ruoyi.common.utils.file.FileUtils;
 import com.ruoyi.common.utils.uuid.IdUtils;
@@ -35,6 +36,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Scope;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.FluxSink;
@@ -411,13 +414,15 @@ public class AgentFlowChatServiceImpl extends AIBaseChatServiceImpl implements A
         subAgent.setFlowMemory(spec.getFlowMemory());
         subAgent.setAgentNodeId(spec.getNodeId());
         oneCtx.setCurrentAgent(subAgent);
-        AIAssistant subAssistant = buildAIAssistant(subAgent, sessionId, true, subAgent.getFlowMemory(), oneCtx.isWebSearch());
+        AIAssistant subAssistant = buildAIAssistant(subAgent, sessionId, true, subAgent.getFlowMemory(),
+                oneCtx.isWebSearch(), parentCtx.getLoginUser());
         oneCtx.setCurrentAssistant(subAssistant);
         oneCtx.setRawSink(parentCtx.getRawSink());
         oneCtx.setSafeEmitter(parentCtx.getSafeEmitter());
         oneCtx.setSinkClosed(parentCtx.getSinkClosed());
         oneCtx.setAttachments(parentCtx.getAttachments());
         oneCtx.setTraceId(parentCtx.getTraceId());
+        oneCtx.setLoginUser(parentCtx.getLoginUser());
 
         return invoke(sessionId, clientId, requestForThisAgent, oneCtx);
     }
@@ -426,6 +431,9 @@ public class AgentFlowChatServiceImpl extends AIBaseChatServiceImpl implements A
     public Flux<String> chat(AgentFlow agentFlow, String prompt, String clientId, String sessionId, List<Long> attachmentIds, boolean enableWebSearch) {
         final String traceId = IdUtils.fastSimpleUUID();
         this.init(sessionId, agentFlow);
+        // 在 HTTP 请求线程中捕获登录用户；Flux 订阅和子智能体执行可能发生在线程切换后，
+        // 必须在创建 AIAssistant（及其 JToolProvider）时显式带上该用户，否则业务工具会因无权限被过滤。
+        final LoginUser loginUser = currentLoginUser();
         return Flux.create(fluxOriginSink -> {
             // ========== 全部并发对象由父类统一创建 ==========
             SseEmitterContext emitterCtx = createSseEmitterContext(fluxOriginSink);
@@ -440,7 +448,7 @@ public class AgentFlowChatServiceImpl extends AIBaseChatServiceImpl implements A
 
             // 构造第一轮根上下文
             String rootNodeId = treeNode.getNode().getNodeId();
-            AIAssistant rootAssistant = buildAIAssistant(rootAgent, sessionId, true, true, enableWebSearch);
+            AIAssistant rootAssistant = buildAIAssistant(rootAgent, sessionId, true, true, enableWebSearch, loginUser);
             FlowRoundContext rootCtx = new FlowRoundContext();
             rootCtx.setCurrentNodeId(rootNodeId);
             rootCtx.setCurrentAgent(rootAgent);
@@ -451,6 +459,7 @@ public class AgentFlowChatServiceImpl extends AIBaseChatServiceImpl implements A
             rootCtx.setAttachments(chatFlowMessage.getAttachments());
             rootCtx.setTraceId(traceId);
             rootCtx.setWebSearch(enableWebSearch);
+            rootCtx.setLoginUser(loginUser);
 
             Mono<AgentRoundOut> firstRound = invoke(sessionId, clientId, prompt, rootCtx);
 
@@ -502,6 +511,21 @@ public class AgentFlowChatServiceImpl extends AIBaseChatServiceImpl implements A
                             }
                     );
         });
+    }
+
+    /**
+     * 安全获取当前请求线程中的登录用户，供流程异步链路显式传递。
+     */
+    private LoginUser currentLoginUser() {
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication != null && authentication.getPrincipal() instanceof LoginUser) {
+                return (LoginUser) authentication.getPrincipal();
+            }
+        } catch (Exception ignored) {
+            // 非 Web 线程或匿名流程没有登录用户
+        }
+        return null;
     }
 
     @Override
