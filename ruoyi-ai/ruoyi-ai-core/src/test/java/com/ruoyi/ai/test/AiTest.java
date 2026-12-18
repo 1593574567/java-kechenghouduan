@@ -93,7 +93,7 @@ public class AiTest {
     private static OpenAiChatModel buildBlockModel() {
         return OpenAiChatModel.builder()
                 .baseUrl(LLM_BASE_URL)
-                .apiKey("sk-0543377485b74778b3728e250df4e7d1")
+                .apiKey(System.getenv().getOrDefault("DASHSCOPE_API_KEY", "your_dashscope_api_key"))
                 .modelName("qwen3.7-plus")
                 .build();
     }
@@ -144,7 +144,7 @@ public class AiTest {
         OpenAiStreamingChatModel model = OpenAiStreamingChatModel.builder()
                 .baseUrl(LLM_BASE_URL)
                 .modelName("qwen3.7-plus")
-                .apiKey("sk-0543377485b74778b3728e250df4e7d1")
+                .apiKey(System.getenv().getOrDefault("DASHSCOPE_API_KEY", "your_dashscope_api_key"))
                 .build();
         return model;
     }
@@ -544,7 +544,7 @@ public class AiTest {
     @Test
     public void testWebSearch() {
         TavilyWebSearchEngine searchEngine = TavilyWebSearchEngine.builder()
-                .apiKey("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")
+                .apiKey(System.getenv().getOrDefault("TAVILY_API_KEY", "your_tavily_api_key"))
                 .build();
 
         WebSearchResults results = searchEngine.search("ruoyi-langchain4j");

@@ -196,14 +196,14 @@ ai:
   mcp:
     timeout: 30s
   doc-parser:
-    api-key: ocr-eacc3af9-b7a9-41c4-990f-ab988bd99a1e
+    api-key: ${DOC_PARSER_SERVER_KEY:your_doc_parser_api_key}
     connect-timeout: 120000
     read-timeout: 3000000
     server-url: http://doc-parser:8143/process
   tavily-web-search:
     enabled: false
     # put your search apikey here
-    api-key: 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
+    api-key: ${TAVILY_API_KEY:your_tavily_api_key}
     timeout: 30s
     search-depth: basic
     include-answer: false

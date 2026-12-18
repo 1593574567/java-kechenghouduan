@@ -187,7 +187,7 @@ services:
       - OCR_PROMPT=Perform OCR on the uploaded document. Extract all text content accurately, and if the document contains tables, maintain their structure in markdown format. If the document contains images, describe the image in three sentences. Be concise and accurate. Do not add any explanations, summaries, or additional content—only output the extracted text and tables
       - IMG_DESC_CONCURRENT=5
       - IMG_DESC_PROMPT=Describe the image in clear and no more than three sentences, focusing on the main subject, key elements, and overall context. If the image contains text, then summarize its overall meaning.Keep it brief, accurate, and relevant to the core content of the image.
-      - SERVER_API_KEY=ocr-eacc3af9-b7a9-41c4-990f-ab988bd99a1e
+      - SERVER_API_KEY=${DOC_PARSER_SERVER_KEY:-your_doc_parser_api_key}
       - DESCRIBE_DOC_IMG=false
     networks:
       - app-net
@@ -211,7 +211,7 @@ services:
       - GRPC_HOST=ruoyi-admin
       - GRPC_PORT=9090
       # put your search apikey here
-      - TAVILY_API_KEY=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
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-your_tavily_api_key}
       - TOKEN_WHITELIST=admin_token,dev_token
       - SANDBOX_BASE_URL=http://sandbox:8194
       - SANDBOX_API_KEY=dify-sandbox

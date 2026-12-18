@@ -30,7 +30,7 @@ public class AIAssistantTest {
     private static OpenAiStreamingChatModel buildStreamingModel() {
         OpenAiStreamingChatModel model = OpenAiStreamingChatModel.builder()
                 .baseUrl(LLM_BASE_URL)
-                .apiKey("sk-0543377485b74778b3728e250df4e7d1")
+                .apiKey(System.getenv().getOrDefault("DASHSCOPE_API_KEY", "your_dashscope_api_key"))
                 .modelName("qwen3.7-plus")
                 .build();
         return model;
