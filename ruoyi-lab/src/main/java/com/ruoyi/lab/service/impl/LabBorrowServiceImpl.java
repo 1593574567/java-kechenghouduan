@@ -4,6 +4,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -24,12 +25,17 @@ import com.ruoyi.lab.service.ILabBorrowService;
  * 2. 审批只能对“待审批”的申请操作；
  * 3. 借出只允许对“已批准”的申请操作，同时把设备状态改为“借出”；
  * 4. 归还只允许对“已借出”的申请操作，同时把设备状态改为“在库”。
+ * 5. 进行中的借用申请（已批准、已借出）不能删除；待审批、已归还、已驳回、已取消可以删除。
+ * 6. 修改借用设备时，新设备不能已有其他进行中的借用申请。
  *
  * @author ruoyi-langchain4j course design
  */
 @Service
 public class LabBorrowServiceImpl implements ILabBorrowService
 {
+    /** 允许删除的借用申请状态：待审批、已归还、已驳回、已取消。 */
+    private static final Set<String> DELETABLE_STATUSES = Set.of("0", "3", "4", "5");
+
     @Autowired
     private LabBorrowMapper labBorrowMapper;
 
@@ -46,6 +52,32 @@ public class LabBorrowServiceImpl implements ILabBorrowService
     public List<LabBorrow> selectLabBorrowList(LabBorrow borrow)
     {
         return labBorrowMapper.selectLabBorrowList(borrow);
+    }
+
+    @Override
+    public List<LabBorrow> selectOverdueBorrowList(LabBorrow borrow)
+    {
+        return labBorrowMapper.selectOverdueBorrowList(borrow == null ? new LabBorrow() : borrow);
+    }
+
+    @Override
+    public int countOverdueBorrows(List<LabBorrow> borrows, Date now)
+    {
+        if (borrows == null || borrows.isEmpty())
+        {
+            return 0;
+        }
+        Date reference = now == null ? new Date() : now;
+        int count = 0;
+        for (LabBorrow borrow : borrows)
+        {
+            if (borrow != null && "2".equals(borrow.getStatus()) && borrow.getEndTime() != null
+                    && borrow.getEndTime().before(reference))
+            {
+                count++;
+            }
+        }
+        return count;
     }
 
     @Override
@@ -104,6 +136,10 @@ public class LabBorrowServiceImpl implements ILabBorrowService
             if (device == null || !"0".equals(device.getStatus()))
             {
                 throw new ServiceException("所选设备当前不可借用");
+            }
+            if (labBorrowMapper.countActiveByDeviceId(borrow.getDeviceId()) > 0)
+            {
+                throw new ServiceException("所选设备已有进行中的借用申请，请勿重复提交");
             }
         }
         if (borrow.getDeviceId() == null)
@@ -217,13 +253,32 @@ public class LabBorrowServiceImpl implements ILabBorrowService
     @Override
     public int deleteLabBorrowById(Long borrowId)
     {
+        assertDeletable(requireBorrow(borrowId));
         return labBorrowMapper.deleteLabBorrowById(borrowId);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int deleteLabBorrowByIds(Long[] borrowIds)
     {
+        if (borrowIds == null || borrowIds.length == 0)
+        {
+            return 0;
+        }
+        for (Long borrowId : borrowIds)
+        {
+            assertDeletable(requireBorrow(borrowId));
+        }
         return labBorrowMapper.deleteLabBorrowByIds(borrowIds);
+    }
+
+    private void assertDeletable(LabBorrow borrow)
+    {
+        if (borrow.getStatus() == null || !DELETABLE_STATUSES.contains(borrow.getStatus()))
+        {
+            throw new ServiceException("进行中的借用申请不能删除（当前状态：" + borrowStatusText(borrow.getStatus())
+                    + "）；只能删除待审批、已归还、已驳回或已取消的记录");
+        }
     }
 
     private LabBorrow requireBorrow(Long borrowId)
@@ -265,5 +320,34 @@ public class LabBorrowServiceImpl implements ILabBorrowService
             return "报废";
         }
         return status;
+    }
+
+    private String borrowStatusText(String status)
+    {
+        if ("0".equals(status))
+        {
+            return "待审批";
+        }
+        if ("1".equals(status))
+        {
+            return "已批准";
+        }
+        if ("2".equals(status))
+        {
+            return "已借出";
+        }
+        if ("3".equals(status))
+        {
+            return "已归还";
+        }
+        if ("4".equals(status))
+        {
+            return "已驳回";
+        }
+        if ("5".equals(status))
+        {
+            return "已取消";
+        }
+        return StringUtils.defaultString(status, "未知");
     }
 }

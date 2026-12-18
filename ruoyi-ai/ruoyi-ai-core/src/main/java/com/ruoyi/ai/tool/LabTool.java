@@ -273,6 +273,34 @@ public class LabTool
         });
     }
 
+    @Tool("查询已借出且超过预计归还时间仍未归还的逾期借用记录，最多返回 10 条；只返回当前登录账号数据范围内的记录。")
+    @ToolPermission("lab:borrow:list")
+    public String listOverdueBorrows()
+    {
+        return safe("查询逾期借用记录失败", () -> {
+            ILabBorrowService borrowService = SpringUtils.getBean(ILabBorrowService.class);
+            LabBorrow query = new LabBorrow();
+            applyBorrowScope(query);
+            List<LabBorrow> list = borrowService.selectOverdueBorrowList(query);
+            if (list.isEmpty())
+            {
+                return "当前没有逾期未归还的借用记录";
+            }
+            Date now = new Date();
+            long oneDay = 24L * 60 * 60 * 1000;
+            return list.stream().limit(10)
+                    .map(b -> {
+                        long overdueDays = b.getEndTime() == null ? 0
+                                : Math.max(1L, (now.getTime() - b.getEndTime().getTime() + oneDay - 1) / oneDay);
+                        return String.format("%s（ID:%s）｜设备：%s %s｜申请人：%s｜状态：%s｜预计归还：%s｜已逾期约 %d 天",
+                                b.getApplyNo(), b.getBorrowId(), b.getDeviceCode(), b.getDeviceName(),
+                                StringUtils.defaultString(b.getApplicantName(), "未知"),
+                                borrowStatusText(b.getStatus()), formatDate(b.getEndTime()), overdueDays);
+                    })
+                    .collect(Collectors.joining("\n"));
+        });
+    }
+
     @Tool("按维修单号查询维修工单详情，包括设备、故障描述、故障等级、状态、维修人、维修结果、报修人和验收信息。")
     @ToolPermission("lab:repair:query")
     public String queryRepairOrder(@P("维修单号，例如 RP202612010002") String repairNo)
@@ -456,7 +484,7 @@ public class LabTool
         });
     }
 
-    @Tool("删除一条借用申请（需要借用删除权限，删除前务必确认申请单号）。")
+    @Tool("删除一条借用申请（只有待审批、已归还、已驳回或已取消的申请可以删除；需要借用删除权限，删除前务必确认申请单号）。")
     @ToolPermission("lab:borrow:remove")
     public String deleteBorrowOrder(@P("借用申请单号") String applyNo)
     {
@@ -622,7 +650,7 @@ public class LabTool
         });
     }
 
-    @Tool("删除一条维修工单（需要维修删除权限，删除前务必确认维修单号）。")
+    @Tool("删除一条维修工单（只有待派单、已完成或已取消的工单可以删除；需要维修删除权限，删除前务必确认维修单号）。")
     @ToolPermission("lab:repair:remove")
     public String deleteRepairOrder(@P("维修单号") String repairNo)
     {

@@ -16,6 +16,9 @@ public interface LabBorrowMapper
 
     List<LabBorrow> selectLabBorrowList(LabBorrow borrow);
 
+    /** 查询已借出且已超过预计归还时间的借用申请（status=2 且 end_time < now()） */
+    List<LabBorrow> selectOverdueBorrowList(LabBorrow borrow);
+
     int insertLabBorrow(LabBorrow borrow);
 
     int updateLabBorrow(LabBorrow borrow);

@@ -120,4 +120,20 @@ class LabRepairServiceImplTest
 
         assertTrue(exception.getMessage().contains("非法的故障等级"));
     }
+
+    @Test
+    @DisplayName("进行中的维修工单不能删除")
+    void deleteLabRepairByIdRejectsInProgressRepair()
+    {
+        LabRepair repair = new LabRepair();
+        repair.setRepairId(99L);
+        repair.setStatus("1");
+        when(labRepairMapper.selectLabRepairById(99L)).thenReturn(repair);
+
+        ServiceException exception = assertThrows(ServiceException.class,
+                () -> labRepairService.deleteLabRepairById(99L));
+
+        assertTrue(exception.getMessage().contains("进行中的维修工单"));
+        verify(labRepairMapper, never()).deleteLabRepairById(99L);
+    }
 }

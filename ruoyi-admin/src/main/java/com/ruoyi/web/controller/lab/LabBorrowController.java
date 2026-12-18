@@ -48,6 +48,19 @@ public class LabBorrowController extends BaseController
         return getDataTable(list);
     }
 
+    /**
+     * 逾期未归还借用列表：已借出且 end_time 早于当前数据库时间，按当前账号数据范围过滤。
+     */
+    @PreAuthorize("@ss.hasPermi('lab:borrow:list')")
+    @GetMapping("/overdue")
+    public TableDataInfo overdue(LabBorrow borrow)
+    {
+        applyDataScope(borrow);
+        startPage();
+        List<LabBorrow> list = labBorrowService.selectOverdueBorrowList(borrow);
+        return getDataTable(list);
+    }
+
     @PreAuthorize("@ss.hasPermi('lab:borrow:export')")
     @Log(title = "借用管理", businessType = BusinessType.EXPORT)
     @PostMapping("/export")

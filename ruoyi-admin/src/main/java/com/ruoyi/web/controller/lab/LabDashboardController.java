@@ -1,6 +1,7 @@
 package com.ruoyi.web.controller.lab;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,6 +73,7 @@ public class LabDashboardController extends BaseController
         }
         List<LabBorrow> borrows = labBorrowService.selectLabBorrowList(borrowQuery);
         List<LabRepair> repairs = labRepairService.selectLabRepairList(repairQuery);
+        int overdueBorrow = labBorrowService.countOverdueBorrows(borrows, new Date());
 
         Map<String, Integer> borrowStatus = new LinkedHashMap<>();
         int pendingBorrow = 0;
@@ -117,6 +119,7 @@ public class LabDashboardController extends BaseController
         data.put("pendingBorrow", pendingBorrow);
         data.put("pendingRepair", pendingRepair);
         data.put("waitingAccept", waitingAccept);
+        data.put("overdueBorrow", overdueBorrow);
         data.put("lowStockCount", lowStock.size());
         data.put("lowStock", lowStock);
         data.put("borrowMonth", labBorrowService.selectBorrowMonthStats());

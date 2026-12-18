@@ -71,6 +71,31 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         order by b.borrow_id desc
     </select>
 
+    <select id="selectOverdueBorrowList" parameterType="com.ruoyi.lab.domain.LabBorrow" resultMap="LabBorrowResult">
+        <include refid="selectLabBorrowVo"/>
+        <where>
+            b.status = '2'
+            and b.end_time is not null
+            and b.end_time &lt; now()
+            <if test="applyNo != null and applyNo != ''">
+                and b.apply_no like concat('%', #{applyNo}, '%')
+            </if>
+            <if test="deviceCode != null and deviceCode != ''">
+                and d.device_code like concat('%', #{deviceCode}, '%')
+            </if>
+            <if test="deviceName != null and deviceName != ''">
+                and d.device_name like concat('%', #{deviceName}, '%')
+            </if>
+            <if test="applicantId != null">
+                and b.applicant_id = #{applicantId}
+            </if>
+            <if test="applicantName != null and applicantName != ''">
+                and b.applicant_name like concat('%', #{applicantName}, '%')
+            </if>
+        </where>
+        order by b.end_time asc, b.borrow_id desc
+    </select>
+
     <insert id="insertLabBorrow" parameterType="com.ruoyi.lab.domain.LabBorrow">
         insert into lab_borrow (
             apply_no, device_id, applicant_id, applicant_name, borrow_reason, start_time, end_time, status,

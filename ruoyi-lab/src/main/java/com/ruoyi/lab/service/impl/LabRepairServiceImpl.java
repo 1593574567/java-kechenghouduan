@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ import com.ruoyi.lab.service.ILabRepairService;
  * 1. 只有“在库”的设备可以报修；报修后设备保持“在库”，派单时变为“维修中”；
  * 2. 待派单 -> 维修中 -> 待验收 -> 已完成；验收不通过时退回“维修中”；
  * 3. 验收通过后设备恢复为“在库”。
+ * 4. 进行中的维修工单（维修中、待验收）不能删除；待派单、已完成、已取消可以删除。
  *
  * @author ruoyi-langchain4j course design
  */
@@ -31,6 +33,9 @@ import com.ruoyi.lab.service.ILabRepairService;
 public class LabRepairServiceImpl implements ILabRepairService
 {
     private static final List<String> FAULT_LEVELS = Arrays.asList("1", "2", "3");
+
+    /** 允许删除的维修工单状态：待派单、已完成、已取消。 */
+    private static final Set<String> DELETABLE_STATUSES = Set.of("0", "3", "4");
 
     @Autowired
     private LabRepairMapper labRepairMapper;
@@ -251,13 +256,32 @@ public class LabRepairServiceImpl implements ILabRepairService
     @Override
     public int deleteLabRepairById(Long repairId)
     {
+        assertDeletable(requireRepair(repairId));
         return labRepairMapper.deleteLabRepairById(repairId);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int deleteLabRepairByIds(Long[] repairIds)
     {
+        if (repairIds == null || repairIds.length == 0)
+        {
+            return 0;
+        }
+        for (Long repairId : repairIds)
+        {
+            assertDeletable(requireRepair(repairId));
+        }
         return labRepairMapper.deleteLabRepairByIds(repairIds);
+    }
+
+    private void assertDeletable(LabRepair repair)
+    {
+        if (repair.getStatus() == null || !DELETABLE_STATUSES.contains(repair.getStatus()))
+        {
+            throw new ServiceException("进行中的维修工单不能删除（当前状态：" + repairStatusText(repair.getStatus())
+                    + "）；只能删除待派单、已完成或已取消的记录");
+        }
     }
 
     private LabRepair requireRepair(Long repairId)
@@ -278,5 +302,30 @@ public class LabRepairServiceImpl implements ILabRepairService
     {
         return prefix + new SimpleDateFormat("yyyyMMddHHmmssSSS").format(new Date())
                 + ThreadLocalRandom.current().nextInt(100, 1000);
+    }
+
+    private String repairStatusText(String status)
+    {
+        if ("0".equals(status))
+        {
+            return "待派单";
+        }
+        if ("1".equals(status))
+        {
+            return "维修中";
+        }
+        if ("2".equals(status))
+        {
+            return "待验收";
+        }
+        if ("3".equals(status))
+        {
+            return "已完成";
+        }
+        if ("4".equals(status))
+        {
+            return "已取消";
+        }
+        return StringUtils.defaultString(status, "未知");
     }
 }

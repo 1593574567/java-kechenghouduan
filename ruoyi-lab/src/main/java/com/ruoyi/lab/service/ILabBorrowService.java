@@ -2,6 +2,7 @@ package com.ruoyi.lab.service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Date;
 import com.ruoyi.lab.domain.LabBorrow;
 
 /**
@@ -14,6 +15,12 @@ public interface ILabBorrowService
     LabBorrow selectLabBorrowById(Long borrowId);
 
     List<LabBorrow> selectLabBorrowList(LabBorrow borrow);
+
+    /** 查询逾期未归还的借用申请：已借出（status=2）且 end_time 早于数据库当前时间。 */
+    List<LabBorrow> selectOverdueBorrowList(LabBorrow borrow);
+
+    /** 实时计算借用列表中的逾期数量：已借出且 end_time 早于 now。 */
+    int countOverdueBorrows(List<LabBorrow> borrows, Date now);
 
     int insertLabBorrow(LabBorrow borrow);
 
