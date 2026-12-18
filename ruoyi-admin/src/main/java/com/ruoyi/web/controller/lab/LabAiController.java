@@ -9,7 +9,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.ruoyi.ai.domain.AIAgent;
+import com.ruoyi.ai.domain.AgentFlow;
 import com.ruoyi.ai.service.IAIAgentService;
+import com.ruoyi.ai.service.IAgentFlowService;
 import com.ruoyi.common.core.controller.BaseController;
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.utils.StringUtils;
@@ -36,6 +38,9 @@ public class LabAiController extends BaseController
 
     @Autowired
     private ISysConfigService sysConfigService;
+
+    @Autowired
+    private IAgentFlowService agentFlowService;
 
     @GetMapping("/agent")
     public AjaxResult agent()
@@ -118,5 +123,49 @@ public class LabAiController extends BaseController
             return false;
         }
         return StringUtils.isBlank(agent.getAgentType()) || "origin".equals(agent.getAgentType());
+    }
+
+    /**
+     * 浮动智能助手抽屉中的“多智能体”快捷入口使用。
+     * 默认取系统参数 lab.ai.flow.name（默认“实验室业务多智能体流程”）对应的已启用流程。
+     */
+    @GetMapping("/flow")
+    public AjaxResult flow()
+    {
+        AgentFlow flow = resolveConfiguredFlow();
+        if (flow == null)
+        {
+            return success((Object) null);
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", flow.getId());
+        data.put("name", flow.getAgentFlowName());
+        data.put("visitUrl", flow.getVisitUrl());
+        data.put("implType", flow.getImplType());
+        data.put("status", flow.getStatus());
+        return success(data);
+    }
+
+    private AgentFlow resolveConfiguredFlow()
+    {
+        String nameConfig = sysConfigService.selectConfigByKey("lab.ai.flow.name");
+        String flowName = StringUtils.isBlank(nameConfig) ? "实验室业务多智能体流程" : nameConfig.trim();
+        AgentFlow query = new AgentFlow();
+        query.setStatus(1);
+        query.setAgentFlowName(flowName);
+        List<AgentFlow> list = agentFlowService.selectAgentFlowList(query);
+        if (list != null)
+        {
+            for (AgentFlow item : list)
+            {
+                if (flowName.equals(item.getAgentFlowName())
+                        && Integer.valueOf(1).equals(item.getStatus())
+                        && StringUtils.isNotBlank(item.getVisitUrl()))
+                {
+                    return item;
+                }
+            }
+        }
+        return null;
     }
 }
