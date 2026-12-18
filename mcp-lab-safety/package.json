@@ -1,8 +1,8 @@
 {
-  "name": "lab-weather-mcp",
+  "name": "lab-safety-mcp",
   "version": "1.0.0",
   "private": true,
-  "description": "实验室天气 MCP Server：通过 Open-Meteo 提供真实天气查询",
+  "description": "实验室化学品安全 MCP Server：通过 PubChem 查询理化性质和 GHS 安全信息",
   "type": "module",
   "scripts": {
     "start": "node server.js"
