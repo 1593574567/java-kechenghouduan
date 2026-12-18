@@ -123,15 +123,21 @@
     </delete>
 
     <select id="selectSessionList" resultType="java.util.Map">
-        SELECT a.session_id sessionId, a.content title
+        SELECT a.session_id sessionId,
+               (SELECT m.content
+                FROM chat_flow_message m
+                WHERE m.session_id = a.session_id
+                  AND m.agent_flow_id = a.agent_flow_id
+                  AND m.role = 'user'
+                ORDER BY m.create_time ASC, m.id ASC
+                LIMIT 1) title
         from chat_flow_message a
-        where client_id
-            = #{clientId}
-          and agent_flow_id = #{agentFlowId}
+        where a.client_id = #{clientId}
+          and a.agent_flow_id = #{agentFlowId}
         group by a.session_id
-        order by a.create_time desc
+        order by max(a.create_time) desc
         <if test="limit !=null">
-        limit #{limit};
+        limit #{limit}
         </if>
     </select>
 
