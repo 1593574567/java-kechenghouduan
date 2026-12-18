@@ -54,3 +54,6 @@ package-lock.json
 .vscode
 .env
 doc-site/site
+
+# Local runtime configuration that contains secrets (Tavily key etc.)
+/config/
