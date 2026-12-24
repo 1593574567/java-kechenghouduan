@@ -712,7 +712,7 @@ public class LabTool
         });
     }
 
-    @Tool("验收维修工单：待验收工单可通过或退回。accepted=true 表示通过并完成，false 表示不通过并退回维修中。只能验收自己提交的工单，管理员/实验室管理员可代为验收。")
+    @Tool("验收维修工单：仅实验室管理员/管理员可用。待验收工单可通过或退回，accepted=true 表示通过并完成，false 表示不通过并退回维修中。")
     @ToolPermission("lab:repair:accept")
     public String acceptRepairOrder(@P("维修单号") String repairNo,
                                     @P("是否通过：true 通过，false 不通过") boolean accepted,
@@ -725,9 +725,9 @@ public class LabTool
             {
                 throw new ServiceException("未找到维修工单：" + repairNo);
             }
-            if (!canAcceptRepair(repair))
+            if (!isAdminOrLabAdmin())
             {
-                throw new ServiceException("只能验收自己提交的维修工单");
+                throw new ServiceException("只有实验室管理员可以验收维修工单");
             }
             repairService.acceptLabRepair(repair.getRepairId(), accepted, acceptRemark,
                     SecurityUtils.getUsername());
@@ -746,7 +746,7 @@ public class LabTool
             {
                 throw new ServiceException("未找到维修工单：" + repairNo);
             }
-            if (!canAcceptRepair(repair))
+            if (!canManageOwnRepair(repair))
             {
                 throw new ServiceException("只能取消自己提交的维修工单");
             }
@@ -1070,7 +1070,7 @@ public class LabTool
         return isAdminOrLabAdmin() || SecurityUtils.getUsername().equals(repair.getAssignee());
     }
 
-    private boolean canAcceptRepair(LabRepair repair)
+    private boolean canManageOwnRepair(LabRepair repair)
     {
         return isAdminOrLabAdmin() || SecurityUtils.getUserId().equals(repair.getReporterId());
     }

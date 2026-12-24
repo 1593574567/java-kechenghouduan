@@ -152,9 +152,9 @@ public class LabRepairController extends BaseController
         {
             return error("维修工单不存在");
         }
-        if (!isAdminOrLabAdmin() && !getUserId().equals(repair.getReporterId()))
+        if (!isAdminOrLabAdmin())
         {
-            return error("只能验收自己提交的维修工单");
+            return error("只有实验室管理员可以验收维修工单");
         }
         labRepairService.acceptLabRepair(repairId, accepted, acceptRemark, getUsername());
         return success();
