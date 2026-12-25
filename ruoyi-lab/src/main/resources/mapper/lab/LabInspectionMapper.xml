@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.lab.mapper.LabInspectionMapper">
+
+    <resultMap type="com.ruoyi.lab.domain.LabInspection" id="LabInspectionResult">
+        <id     property="inspectionId"  column="inspection_id"  />
+        <result property="inspectionNo"  column="inspection_no"  />
+        <result property="deviceId"      column="device_id"      />
+        <result property="deviceCode"    column="device_code"    />
+        <result property="deviceName"    column="device_name"    />
+        <result property="inspector"     column="inspector"      />
+        <result property="inspectTime"   column="inspect_time"   />
+        <result property="result"        column="result"         />
+        <result property="issueDesc"     column="issue_desc"     />
+        <result property="handleStatus"  column="handle_status"  />
+        <result property="handleRemark"  column="handle_remark"  />
+        <result property="handleBy"      column="handle_by"      />
+        <result property="handleTime"    column="handle_time"    />
+        <result property="remark"        column="remark"         />
+        <result property="createBy"      column="create_by"      />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateBy"      column="update_by"      />
+        <result property="updateTime"    column="update_time"    />
+    </resultMap>
+
+    <sql id="selectLabInspectionVo">
+        select i.inspection_id, i.inspection_no, i.device_id, d.device_code, d.device_name,
+               i.inspector, i.inspect_time, i.result, i.issue_desc, i.handle_status,
+               i.handle_remark, i.handle_by, i.handle_time, i.remark,
+               i.create_by, i.create_time, i.update_by, i.update_time
+        from lab_inspection i
+        left join lab_device d on i.device_id = d.device_id
+    </sql>
+
+    <select id="selectLabInspectionById" parameterType="Long" resultMap="LabInspectionResult">
+        <include refid="selectLabInspectionVo"/>
+        where i.inspection_id = #{inspectionId}
+    </select>
+
+    <select id="selectLabInspectionList" parameterType="com.ruoyi.lab.domain.LabInspection" resultMap="LabInspectionResult">
+        <include refid="selectLabInspectionVo"/>
+        <where>
+            <if test="inspectionNo != null and inspectionNo != ''">
+                and i.inspection_no like concat('%', #{inspectionNo}, '%')
+            </if>
+            <if test="deviceId != null">
+                and i.device_id = #{deviceId}
+            </if>
+            <if test="deviceCode != null and deviceCode != ''">
+                and d.device_code like concat('%', #{deviceCode}, '%')
+            </if>
+            <if test="deviceName != null and deviceName != ''">
+                and d.device_name like concat('%', #{deviceName}, '%')
+            </if>
+            <if test="inspector != null and inspector != ''">
+                and i.inspector like concat('%', #{inspector}, '%')
+            </if>
+            <if test="result != null and result != ''">
+                and i.result = #{result}
+            </if>
+            <if test="handleStatus != null and handleStatus != ''">
+                and i.handle_status = #{handleStatus}
+            </if>
+            <if test="params.beginTime != null and params.beginTime != ''">
+                and date_format(i.inspect_time, '%Y%m%d') &gt;= date_format(#{params.beginTime}, '%Y%m%d')
+            </if>
+            <if test="params.endTime != null and params.endTime != ''">
+                and date_format(i.inspect_time, '%Y%m%d') &lt;= date_format(#{params.endTime}, '%Y%m%d')
+            </if>
+        </where>
+        order by i.inspect_time desc, i.inspection_id desc
+    </select>
+
+    <insert id="insertLabInspection" parameterType="com.ruoyi.lab.domain.LabInspection">
+        insert into lab_inspection (
+            inspection_no, device_id, inspector, inspect_time, result, issue_desc,
+            handle_status, remark, create_by, create_time
+        ) values (
+            #{inspectionNo}, #{deviceId}, #{inspector}, #{inspectTime}, #{result}, #{issueDesc},
+            #{handleStatus}, #{remark}, #{createBy}, sysdate()
+        )
+    </insert>
+
+    <update id="updateLabInspection" parameterType="com.ruoyi.lab.domain.LabInspection">
+        update lab_inspection
+        <set>
+            <if test="deviceId != null">device_id = #{deviceId},</if>
+            <if test="inspectTime != null">inspect_time = #{inspectTime},</if>
+            <if test="result != null and result != ''">result = #{result},</if>
+            <if test="issueDesc != null">issue_desc = #{issueDesc},</if>
+            <if test="handleStatus != null and handleStatus != ''">handle_status = #{handleStatus},</if>
+            <if test="handleRemark != null">handle_remark = #{handleRemark},</if>
+            <if test="handleBy != null">handle_by = #{handleBy},</if>
+            <if test="handleTime != null">handle_time = #{handleTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            update_time = sysdate()
+        </set>
+        where inspection_id = #{inspectionId}
+    </update>
+
+    <delete id="deleteLabInspectionById" parameterType="Long">
+        delete from lab_inspection where inspection_id = #{inspectionId}
+    </delete>
+
+    <delete id="deleteLabInspectionByIds" parameterType="Long">
+        delete from lab_inspection where inspection_id in
+        <foreach item="inspectionId" collection="array" open="(" separator="," close=")">
+            #{inspectionId}
+        </foreach>
+    </delete>
+
+    <update id="handleInspection">
+        update lab_inspection
+        set handle_status = '1',
+            handle_remark = #{handleRemark},
+            handle_by = #{handleBy},
+            handle_time = sysdate(),
+            update_by = #{handleBy},
+            update_time = sysdate()
+        where inspection_id = #{inspectionId}
+          and result = '1'
+          and handle_status = '0'
+    </update>
+
+    <select id="selectPendingInspectionCount" resultType="int">
+        select count(1)
+        from lab_inspection
+        where result = '1'
+          and handle_status = '0'
+    </select>
+
+</mapper>

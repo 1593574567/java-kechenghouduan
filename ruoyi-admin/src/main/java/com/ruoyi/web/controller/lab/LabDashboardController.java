@@ -20,6 +20,7 @@ import com.ruoyi.lab.domain.LabRepair;
 import com.ruoyi.lab.service.ILabBorrowService;
 import com.ruoyi.lab.service.ILabConsumableService;
 import com.ruoyi.lab.service.ILabDeviceService;
+import com.ruoyi.lab.service.ILabInspectionService;
 import com.ruoyi.lab.service.ILabRepairService;
 
 /**
@@ -42,6 +43,9 @@ public class LabDashboardController extends BaseController
 
     @Autowired
     private ILabConsumableService labConsumableService;
+
+    @Autowired
+    private ILabInspectionService labInspectionService;
 
     @PreAuthorize("@ss.hasPermi('lab:dashboard:list')")
     @GetMapping("/stats")
@@ -122,6 +126,7 @@ public class LabDashboardController extends BaseController
         data.put("overdueBorrow", overdueBorrow);
         data.put("lowStockCount", lowStock.size());
         data.put("lowStock", lowStock);
+        data.put("pendingInspection", labInspectionService.countPendingInspection());
         data.put("borrowMonth", labBorrowService.selectBorrowMonthStats());
         data.put("repairMonth", labRepairService.selectRepairMonthStats());
         return success(data);
